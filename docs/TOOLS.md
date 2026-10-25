@@ -63,7 +63,7 @@ Aggregate depot stats: feed counts, totals, parse jobs.
 
 ### export_feed
 Export a depot feed to the publictransport-mcp city app. Mutating.
-- `feed_id` (str, required), `target` (str, default `"publictransport-mcp"`, `"mywienerlinien"` accepted as deprecated alias)
+- `feed_id` (str, required), `target` (str, default `"publictransport-mcp"`, `"publictransport-mcp"` accepted as deprecated alias)
 - Returns: `{success, message}`
 
 ### web_search
