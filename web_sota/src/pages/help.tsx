@@ -79,11 +79,11 @@ const SECTIONS: Array<{
   },
   {
     icon: Database,
-    title: "Export to mywienerlinien",
+    title: "Export to publictransport-mcp",
     lines: [
-      "Trash/download icons on each depot row: export copies *.txt into a per-city folder mywienerlinien/scripts/gtfs_data/cities/<feed_id>/ + manifest.json (plus cities/index.json). Never touches the shared extracted/ Vienna files.",
-      "mywienerlinien's live reader still points at extracted/ (Vienna) - per-city data switching over there is a separate change; cities/index.json lists what is ready for it.",
-      "REST: POST /v1/feeds/{id}/export {target: mywienerlinien}. MCP: export_feed(feed_id).",
+      "Trash/download icons on each depot row: export copies *.txt into a per-city folder publictransport-mcp/scripts/gtfs_data/cities/<feed_id>/ + manifest.json (plus cities/index.json). Never touches the shared extracted/ Vienna files.",
+      "publictransport-mcp's live reader still points at extracted/ (Vienna) - per-city data switching over there is a separate change; cities/index.json lists what is ready for it.",
+      "REST: POST /v1/feeds/{id}/export {target: publictransport-mcp}. MCP: export_feed(feed_id).",
       "Counts travel in the manifest so the city app knows what it got.",
     ],
   },
@@ -91,9 +91,9 @@ const SECTIONS: Array<{
     icon: Globe,
     title: "Related Projects",
     lines: [
-      "mywienerlinien (Vienna Transit Hub) - city app consuming the same Wiener Linien GTFS feed: live map with schedule-interpolated pseudo-vehicle tracking, PostGIS backend, ports 3079/5433.",
-      "gtfs-mcp is the general-purpose schedule server; mywienerlinien is the Vienna-specific consumer. Separate repos for historic reasons.",
-      "https://github.com/sandraschi/mywienerlinien",
+      "publictransport-mcp (Transit Hub) - city app consuming the same Wiener Linien GTFS feed: live map with schedule-interpolated pseudo-vehicle tracking, PostGIS backend, ports 3079/5433.",
+      "gtfs-mcp is the general-purpose schedule server; publictransport-mcp is the transit consumer. Separate repos for historic reasons.",
+      "https://github.com/sandraschi/publictransport-mcp",
     ],
   },
   {
@@ -277,7 +277,7 @@ export function Help() {
             </li>
             <li>
               Optionally export the Vienna feed to{" "}
-              <strong>mywienerlinien</strong> (download icon per depot row) for
+              <strong>publictransport-mcp</strong> (download icon per depot row) for
               the live city map.
             </li>
             <li>

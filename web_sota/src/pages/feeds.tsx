@@ -171,7 +171,7 @@ export function Feeds() {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ target: "mywienerlinien" }),
+            body: JSON.stringify({ target: "publictransport-mcp" }),
           },
         );
       }
@@ -210,7 +210,7 @@ export function Feeds() {
             <Link to="/sources" className="text-blue-400 underline">
               curated source
             </Link>
-            , then refresh, delete, or export to mywienerlinien.
+            , then refresh, delete, or export to publictransport-mcp.
           </p>
         </div>
         {stats && (
@@ -400,7 +400,7 @@ export function Feeds() {
                       <button
                         type="button"
                         data-testid={`feed-export-${f.id}`}
-                        title="Export to mywienerlinien (scripts/gtfs_data/cities/<id>)"
+                        title="Export to publictransport-mcp (scripts/gtfs_data/cities/<id>)"
                         onClick={() => doAction("export", f.id)}
                         disabled={busy === `export:${f.id}`}
                         className="rounded-md border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 disabled:opacity-50"
