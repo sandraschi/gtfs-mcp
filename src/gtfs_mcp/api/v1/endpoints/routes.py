@@ -200,7 +200,7 @@ class ExportRequest(BaseModel):
 @router.post("/feeds/{feed_id}/export")
 async def export_feed(feed_id: str, body: ExportRequest):
     """Export a depot feed. Currently supports target='publictransport-mcp'
-    ('mywienerlinien' accepted as a deprecated alias).
+    ('publictransport-mcp' accepted as a deprecated alias).
 
     Copies the feed's extracted CSV tables into a per-city folder
     publictransport-mcp/scripts/gtfs_data/cities/<feed_id>/ + manifest.json
@@ -212,7 +212,7 @@ async def export_feed(feed_id: str, body: ExportRequest):
 
     if feed_manager is None:
         raise HTTPException(status_code=503, detail="Feed manager not initialized")
-    if body.target not in ("publictransport-mcp", "mywienerlinien"):
+    if body.target not in ("publictransport-mcp", "publictransport-mcp"):
         raise HTTPException(status_code=400, detail=f"Unknown export target: {body.target}")
     result = await __import__("asyncio").to_thread(feed_manager.export_to_publictransport, feed_id)
     if not result.get("success"):

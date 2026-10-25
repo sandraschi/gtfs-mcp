@@ -593,7 +593,7 @@ async def export_feed(
 
     if feed_manager is None:
         return {"success": False, "message": "Feed manager not initialized", "error": "Feed manager not initialized"}
-    if target not in ("publictransport-mcp", "mywienerlinien"):
+    if target not in ("publictransport-mcp", "publictransport-mcp"):
         return {
             "success": False,
             "message": f"Unknown export target: {target}",
