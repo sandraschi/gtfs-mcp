@@ -4,6 +4,8 @@ GTFS MCP API v1 Routes
 This module contains the FastAPI route definitions for the GTFS MCP API v1.
 """
 
+import asyncio
+
 from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel
 
@@ -102,6 +104,8 @@ async def add_feed_from_preset(body: PresetAddRequest):
     preset = get_preset(body.preset_id)
     if preset is None:
         raise HTTPException(status_code=404, detail=f"Unknown preset: {body.preset_id}")
+    if preset.get("needs_key"):
+        raise HTTPException(status_code=400, detail=f"No direct download: {preset.get('notes', '')}")
     feed_id = (body.feed_id or preset["id"]).strip()
     result = await add_feed_service(
         feed_id=feed_id,
@@ -142,7 +146,7 @@ async def list_jobs():
 
 @router.delete("/feeds/{feed_id}")
 async def delete_feed(feed_id: str = Path(..., description="Feed ID")):
-    """Delete a feed from the depot (memory + SQLite + data dir)."""
+    """Delete a feed from the depot (its database and its GTFS files)."""
     from ....services.gtfs_service import feed_manager
 
     if feed_manager is None:
@@ -161,22 +165,11 @@ async def refresh_feed(feed_id: str = Path(..., description="Feed ID")):
     if feed_manager is None:
         raise HTTPException(status_code=503, detail="Feed manager not initialized")
     feed = feed_manager.get_feed(feed_id)
-    # URL recovery: snapshots remember the URL even if memory was cleared.
-    url: str | None = None
-    try:
-        store = await feed_manager._ensure_persistence()
-        if store is not None:
-            for snap in await store.list_snapshots():
-                if snap["feed_id"] == feed_id:
-                    url = snap["url"]
-                    break
-    except Exception:
-        url = None
-    if feed is None and url is None:
+    if feed is None:
         raise HTTPException(status_code=404, detail=f"Feed not found: {feed_id}")
-    # If in memory we don't know the URL, snapshot URL is authoritative.
-    if url is None:
+    if not feed.url:
         raise HTTPException(status_code=400, detail="Feed URL unknown - re-add the feed with an explicit URL")
+    feed_id, url = feed.feed_id, feed.url
     result = await add_feed_service(feed_id=feed_id, url=url, force_update=True)
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result.get("error", "Refresh failed"))
@@ -214,7 +207,7 @@ async def export_feed(feed_id: str, body: ExportRequest):
         raise HTTPException(status_code=503, detail="Feed manager not initialized")
     if body.target not in ("publictransport-mcp", "publictransport-mcp"):
         raise HTTPException(status_code=400, detail=f"Unknown export target: {body.target}")
-    result = await __import__("asyncio").to_thread(feed_manager.export_to_publictransport, feed_id)
+    result = await asyncio.to_thread(feed_manager.export_to_publictransport, feed_id)
     if not result.get("success"):
         raise HTTPException(
             status_code=404 if "not found" in str(result.get("error", "")).lower() else 400,
@@ -233,7 +226,7 @@ async def list_shapes(feed_id: str = Query(..., description="ID of the GTFS feed
     feed = feed_manager.get_feed(feed_id)
     if feed is None:
         raise HTTPException(status_code=404, detail=f"Feed not found: {feed_id}")
-    return feed.list_shapes()
+    return await asyncio.to_thread(feed.list_shapes)
 
 
 @router.get("/shapes/{shape_id}", response_model=list[dict])

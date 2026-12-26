@@ -7,9 +7,9 @@
 | `GTFS_MCP_PORT` | 10913 | HTTP port for the backend |
 | `GTFS_MCP_HOST` | 127.0.0.1 | Bind address |
 | `GTFS_MCP_LOG_LEVEL` | INFO | DEBUG/INFO/WARNING/ERROR/CRITICAL |
-| `GTFS_MCP_DEFAULT_FEED_URL` | Wiener Linien GTFS zip | Feed loaded at startup (Vienna default, feed id `default`) |
-| `GTFS_MCP_DATA_DIR` | `data` | Feed data + SQLite persistence store (`gtfs_mcp.db`) |
-| `GTFS_MCP_UPDATE_INTERVAL` | 86400 | Feed refresh interval (seconds) |
+| `GTFS_MCP_DEFAULT_FEED_URL` | Wiener Linien GTFS zip | Feed loaded at startup (Vienna by default, feed id `vienna`; `default` means the same) |
+| `GTFS_MCP_DATA_DIR` | `data` | Downloaded GTFS files + `snapshots/` (one database per city) |
+| `GTFS_MCP_UPDATE_INTERVAL` | 86400 | Not used at present: timetables are refreshed when they end or on request |
 | `GTFS_MCP_DISCOVERY__TRANSITFEEDS_API_KEY` | - | TransitFeeds API key (feed discovery) |
 | `GTFS_MCP_DISCOVERY__MTA_API_KEY` | - | MTA API key (feed discovery) |
 | `GTFS_MCP_MAPBOX_ACCESS_TOKEN` | - | Optional Mapbox token |
@@ -24,12 +24,23 @@ Copy `.env.example` to `.env` at the repo root to configure. The backend reads
 
 ## Persistence
 
-Parsed feed data (stops, routes, trips, stop_times, calendar, calendar_dates,
-agencies, feed_info) is persisted to SQLite at `<data_dir>/gtfs_mcp.db`. On
-startup every stored feed is restored into memory (`load_all_from_db`) - feeds
-are only re-downloaded when expired, force-updated (`force_update=True`), or
-when the registered URL differs from the stored one. The default Vienna feed
-is loaded as feed id `default` only if no stored copy exists yet.
+Each city is one SQLite file, `<data_dir>/snapshots/<feed_id>.db`, built
+straight from the downloaded GTFS files and queried on demand. Measured with
+Vienna (3.3 million stop times) on 26 December 2026: 52 seconds for download
+and build, 135 MB of memory at most, about 30 ms for the departures of a stop.
+
+A refresh works while other programs (publictransport-mcp) have the file open:
+if Windows refuses to swap it, the new contents are copied in as one
+transaction. When a refresh fails, the stored timetable stays.
+
+At startup the stored cities are there at once. In the background the server
+then fetches the default city if it is missing, and every city whose timetable
+has ended. A valid timetable is only downloaded again on request
+(`force_update=True` or the refresh button).
+
+Depots from before December 2026 kept everything in `<data_dir>/gtfs_mcp.db`.
+Cities found only there are moved over at the first start; afterwards that file
+is not used any more and can be deleted.
 
 ## Ports
 

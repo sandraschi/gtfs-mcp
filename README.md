@@ -61,10 +61,13 @@ and indexes the data so you can just ask for departures.
 
 - **GTFS Feed Management**: Download and update GTFS feeds from any URL
 - **Robust Parser**: Handles malformed/missing data with grace
-- **SQLite Persistence**: Parsed feeds are stored in `data/gtfs_mcp.db` and
-  restored on restart - no re-download, data survives server restarts
+- **Multi-city depot**: every city is one SQLite file in `data/snapshots/`,
+  queried on demand. Nothing is held in memory, so starting takes no time and
+  many cities cost no more than one
+- **Current timetables**: `list_feeds` shows how long each timetable is valid;
+  one that has ended is fetched again at the next start
 - **Vienna by default**: the Wiener Linien GTFS feed loads automatically as
-  feed id `default` (override via `GTFS_MCP_DEFAULT_FEED_URL`)
+  feed id `vienna` (`default` works too; override via `GTFS_MCP_DEFAULT_FEED_URL`)
 - **16 MCP Tools**: add_feed, list_feeds, find_stops, get_departures, get_stop_info, get_stop_routes, list_routes, list_presets, list_shapes, get_shape_points, remove_feed, depot_stats, export_feed, web_search, status, shutdown
 - **RESTful API**: `/v1/feeds`, `/v1/stops/*`, health, capabilities, logs
 - **Local LLM Chat**: Ollama/LM Studio discovery + streaming chat proxy
@@ -157,7 +160,7 @@ curl "http://127.0.0.1:10913/v1/stops/1234/departures?feed_id=wien&limit=5"
 | `GTFS_MCP_PORT` | 10913 | HTTP port |
 | `GTFS_MCP_HOST` | 127.0.0.1 | Bind host |
 | `GTFS_MCP_DEFAULT_FEED_URL` | Wiener Linien GTFS zip | Default feed loaded at startup (Vienna) |
-| `GTFS_MCP_DATA_DIR` | `data` | Feed data + `gtfs_mcp.db` persistence store |
+| `GTFS_MCP_DATA_DIR` | `data` | Downloaded GTFS files + `snapshots/` (one database per city) |
 | `GTFS_MCP_DISCOVERY__TRANSITFEEDS_API_KEY` | - | Feed discovery API key |
 | `MCP_TRANSPORT` | stdio | stdio/http/sse transport mode |
 | `MCP_PORT` | - | When set, run_server.py starts HTTP mode |
@@ -166,11 +169,23 @@ Copy `.env.example` to `.env` and adjust as needed.
 
 ## Persistence
 
-Parsed feed data is stored in SQLite at `<data_dir>/gtfs_mcp.db`. On restart
-the server restores every stored feed into memory - feeds are only
-re-downloaded when expired, force-updated, or moved to a different URL. The
-Vienna (Wiener Linien) feed is the default and loads automatically on first
-start.
+Each city is one SQLite file, `<data_dir>/snapshots/<feed_id>.db`, built
+straight from the downloaded GTFS files and queried on demand. Measured with
+Vienna (3.3 million stop times) on 26 December 2026: 52 seconds for download
+and build, 135 MB of memory at most, about 30 ms for the departures of a stop.
+
+A refresh works while other programs (publictransport-mcp) have the file open:
+if Windows refuses to swap it, the new contents are copied in as one
+transaction. When a refresh fails, the stored timetable stays.
+
+At startup the stored cities are there at once. In the background the server
+then fetches the default city if it is missing, and every city whose timetable
+has ended. A valid timetable is only downloaded again on request
+(`force_update=True` or the refresh button).
+
+Depots from before December 2026 kept everything in `<data_dir>/gtfs_mcp.db`.
+Cities found only there are moved over at the first start; afterwards that file
+is not used any more and can be deleted.
 
 ## Tech Stack
 
@@ -178,7 +193,7 @@ start.
 |-------|------------|
 | MCP framework | FastMCP 3.4 (`fastmcp>=3.4.4,<4`), Prefab UI (`prefab-ui>=0.14.0`) |
 | Backend | Python 3.12, FastAPI + uvicorn, SQLAlchemy async + aiosqlite, aiohttp |
-| Persistence | SQLite (`data/gtfs_mcp.db`) - parsed feed rows + feed registry |
+| Storage | SQLite, one file per city (`data/snapshots/<feed>.db`) |
 | Webapp | React 19, Vite 7, TypeScript 5.9, TailwindCSS 3.4, lucide-react, Radix UI, @tanstack/react-query, @tauri-apps/api |
 | Desktop | Tauri 2 (Rust) + PyInstaller backend + NSIS installer |
 | Tooling | uv, ruff, pyright, pytest (47% coverage), Biome, Playwright (13 e2e), just |

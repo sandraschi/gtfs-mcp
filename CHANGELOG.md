@@ -2,6 +2,33 @@
 
 All notable changes to gtfs-mcp are documented here.
 
+## [Unreleased] - 2026-12-26 (multi-city depot)
+
+### Changed
+- **Cities are read from their own database, not from memory.** The server used
+  to load every feed into Python objects (about 9 GB for Vienna) and to keep a
+  second copy as JSON rows in `gtfs_mcp.db`. Now `snapshots/<feed>.db` is the
+  only store and is queried on demand. Vienna: refresh in 52 s instead of hours,
+  135 MB of memory at most, about 30 ms per departures query, instant start.
+- The default city has its own id (`vienna`); `default` still works. An older
+  `default.db` is renamed, or ignored when `vienna.db` exists.
+- `get_departures` covers the next 24 hours instead of ending at midnight, uses
+  the clock of the city, and includes last evening's trips that run past
+  midnight.
+- A failed refresh is an error now and keeps the stored timetable. It used to
+  report success with the old data.
+
+### Added
+- `list_feeds` and the Feeds page show how long a timetable is valid and whether
+  it has ended. Ended ones are fetched again at startup.
+- `add_feed` takes the path of a zip on this computer.
+- Refresh while another program has the city's file open. On Windows the swap
+  failed before, with only a line in the log.
+
+### Fixed
+- Presets: Salzburg and OeBB need a manual download and say so; Linz and Graz
+  links do not work at present.
+
 ## [Unreleased] - 2026-10-17 (assfix + docs sync)
 
 ### Added (SPEC-gtfs-delegation Phase 1)

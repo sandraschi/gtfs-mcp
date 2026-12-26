@@ -3,16 +3,17 @@
 ## MCP Tools (16)
 
 ### add_feed
-Add or update a GTFS feed by downloading the zip from the given URL.
+Add or update a city from a GTFS zip: a URL, or the path of a zip on this
+computer (for sources that need a login, such as Salzburg).
 - `feed_id` (str, required): unique identifier
-- `url` (str, required): GTFS zip URL
-- `update_interval` (int, default 3600, min 300): refresh seconds
-- `force_update` (bool, default false): bypass expiry check
+- `url` (str, required): GTFS zip URL or local path
+- `update_interval` (int): kept for older callers, not used
+- `force_update` (bool, default false): download even if the stored timetable is still valid
 - Returns: `{success, message, error?}`
 
 ### list_feeds
 List all registered feeds.
-- Returns: `{success, message, feeds: [{id, url, ...}]}`
+- Returns: `{success, message, feeds: [{id, url, stops, routes, trips, valid_from, valid_until, expired, timezone, ...}]}`
 
 ### find_stops
 Search stops by name, code, or ID (case-insensitive partial match).
@@ -20,7 +21,7 @@ Search stops by name, code, or ID (case-insensitive partial match).
 - Returns: `{success, message, stops: [{stop_id, stop_name, stop_lat, stop_lon, ...}]}`
 
 ### get_departures
-Upcoming departures for a stop.
+Departures of the next 24 hours for a stop, in the city's local time.
 - `feed_id` (str, required), `stop_id` (str, required)
 - `route_id` (str, optional), `limit` (int, default 5, max 50)
 - Returns: `{success, message, departures: [{trip_id, route_id, headsign, departure_time, ...}]}`
@@ -117,10 +118,10 @@ Ordered polyline points for one shape_id (map rendering).
 
 ## Snapshots (Phase 1 delegation contract)
 
-Each parsed feed also writes `<data_dir>/snapshots/<feed_id>.db`: normalized
-tables, WAL mode, `_meta` schema pin (`schema_version: 1`), atomic replace.
-Read directly by publictransport-mcp for bulk map data. `list_feeds` reports
-per-feed `snapshot` presence.
+Every city is `<data_dir>/snapshots/<feed_id>.db`: normalized tables, WAL mode,
+`_meta` with `schema_version: 1`, `counts` and `timezone`, atomic refresh (also
+while readers have it open). The server answers from the same file that
+publictransport-mcp reads.
 
 ## Discovery
 

@@ -18,12 +18,10 @@
 - `GTFS_MCP_DEFAULT_FEED_URL` points at the Wiener Linien GTFS zip. A failed
   first load usually means: no network access, the upstream URL changed, or
   `GTFS_MCP_DATA_DIR` isn't writable.
-- The feed is only re-downloaded when expired, force-updated, or the
-  registered URL differs from what's stored — if you changed the URL and
-  nothing happened, call the tool with `force_update=True` or delete the
-  stored feed via `remove_feed` first.
-- Check `<data_dir>/gtfs_mcp.db` exists and is writable; a corrupted SQLite
-  file will surface as a persistence error on startup, not a network error.
+- A stored timetable is reused while it is valid. To load it again, use the
+  refresh button or call `add_feed` with `force_update=True`.
+- `GET /v1/jobs` shows the reason of the last failure. The stored timetable
+  stays when a refresh fails.
 
 ## Multi-city preset feed 404s or is blocked
 

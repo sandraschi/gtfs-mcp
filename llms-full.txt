@@ -71,8 +71,8 @@ and refresh stay on MCP/REST. `list_feeds` reports per-feed `snapshot` presence.
 | `GTFS_MCP_PORT` | 10913 | HTTP port |
 | `GTFS_MCP_HOST` | 127.0.0.1 | Bind host |
 | `GTFS_MCP_LOG_LEVEL` | INFO | Log level |
-| `GTFS_MCP_DEFAULT_FEED_URL` | Wiener Linien GTFS zip | Default feed (Vienna, id `default`) loaded at startup |
-| `GTFS_MCP_DATA_DIR` | `data` | Feed data + `gtfs_mcp.db` persistence store |
+| `GTFS_MCP_DEFAULT_FEED_URL` | Wiener Linien GTFS zip | Default feed (Vienna, id `vienna`; `default` means the same) |
+| `GTFS_MCP_DATA_DIR` | `data` | Downloaded GTFS files + `snapshots/` (one database per city) |
 | `GTFS_MCP_PUBLICtransport_ROOT` | sibling `../publictransport-mcp` if present | publictransport-mcp checkout root for `export_feed` (else export refuses with guidance; `GTFS_MCP_MYWIENERLINIEN_ROOT` still accepted) |
 | `GTFS_MCP_DISCOVERY__TRANSITFEEDS_API_KEY` | - | Feed discovery key |
 | `MCP_TRANSPORT` | stdio | stdio/http/sse (dual transport) |
@@ -80,11 +80,10 @@ and refresh stay on MCP/REST. `list_feeds` reports per-feed `snapshot` presence.
 
 ## Persistence
 
-Parsed feed rows are stored in SQLite (`<data_dir>/gtfs_mcp.db`) as JSON
-blobs keyed by feed + table (order preserved). On restart `load_all_from_db`
-restores every stored feed into memory - no re-download unless the feed is
-expired, force-updated, or moved to a different URL. The Vienna (Wiener
-Linien) feed is the default and is loaded as feed id `default` on first run.
+Each city is one SQLite file (`<data_dir>/snapshots/<feed_id>.db`), built from
+the downloaded GTFS files and queried on demand; nothing is held in memory.
+Stored cities are there at once after a restart. A timetable is downloaded again
+when it has ended, on request (`force_update`), or when its address changes.
 
 ## Architecture
 

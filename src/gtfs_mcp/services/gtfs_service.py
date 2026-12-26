@@ -54,25 +54,25 @@ class StopDeparture(BaseModel):
 @mcp.tool(annotations=_MUTATING)
 async def add_feed(
     feed_id: Annotated[str, Field(description="Unique identifier for the feed")],
-    url: Annotated[str, Field(description="URL of the GTFS zip feed to download")],
-    update_interval: Annotated[
-        int, Field(description="How often to check for updates (seconds, min 300)", ge=300)
-    ] = 3600,
+    url: Annotated[str, Field(description="URL of the GTFS zip feed, or the path of a zip on this computer")],
+    update_interval: Annotated[int, Field(description="Kept for older callers; not used", ge=300)] = 3600,
     force_update: Annotated[bool, Field(description="Force an update even if the feed is not expired")] = False,
 ) -> dict:
-    """Add or update a GTFS feed by downloading the zip from the given URL.
+    """Add or update a city from a GTFS zip (URL or local file).
 
-    Downloads, parses, and registers the feed so stop/departure queries work
-    against it. Re-adding an existing feed_id updates it.
+    Builds the city's database so stop/departure queries work against it. Every
+    city has its own file; adding one never touches the others. A stored, still
+    valid timetable from the same address is reused unless force_update is set.
 
     ## Return Format
     {"success": bool, "message": str, "error": str | None}
 
     ## Examples
     add_feed(feed_id="wien", url="https://www.wienerlinien.at/ogd_realtime/doku/ogd/gtfs/gtfs.zip")
-    add_feed(feed_id="wien", url="...", update_interval=3600, force_update=True)
+    add_feed(feed_id="wien", url="...", force_update=True)
+    add_feed(feed_id="salzburg", url="C:/temp/salzburg.zip")
 
-    Notes - use list_feeds to see registered feeds; add_feed is async (feed downloads in background).
+    Notes - use list_feeds to see registered feeds. Returns when the city is ready (Vienna: about a minute).
     Errors - invalid GTFS zip returns success=False with a descriptive error.
     """
     global feed_manager
@@ -110,7 +110,8 @@ async def list_feeds() -> dict:
     """List all registered GTFS feeds with their status.
 
     ## Return Format
-    {"success": bool, "message": str, "feeds": [{"id": str, "url": str, ...}]}
+    {"success": bool, "message": str, "feeds": [{"id", "url", "stops", "routes", "trips",
+     "valid_from", "valid_until", "expired", "timezone", "last_updated", ...}]}
 
     ## Examples
     list_feeds()
@@ -127,7 +128,7 @@ async def list_feeds() -> dict:
             "feeds": [],
         }
 
-    feeds = feed_manager.list_feeds()
+    feeds = await asyncio.to_thread(feed_manager.list_feeds)
     return {"success": True, "message": f"{len(feeds)} feed(s) registered", "feeds": feeds}
 
 
@@ -148,7 +149,7 @@ async def get_departures(
     get_departures(feed_id="wien", stop_id="1234", limit=5)
     get_departures(feed_id="wien", stop_id="1234", route_id="U1", limit=10)
 
-    Notes - departure_time is ISO-8601; use find_stops to resolve a stop_id from a name.
+    Notes - departure_time is ISO-8601 in the city's local time, within the next 24 hours; use find_stops to resolve a stop_id from a name.
     Errors - unknown feed returns success=False with "Feed not found".
     """
     global feed_manager
@@ -171,7 +172,7 @@ async def get_departures(
         }
 
     try:
-        departures = feed.get_stop_times(stop_id=stop_id, route_id=route_id, limit=limit)
+        departures = await asyncio.to_thread(feed.get_stop_times, stop_id=stop_id, route_id=route_id, limit=limit)
 
         result = [
             {
@@ -186,7 +187,10 @@ async def get_departures(
             }
             for dep in departures
         ]
-        return {"success": True, "message": f"{len(result)} departure(s) found", "departures": result}
+        message = f"{len(result)} departure(s) found"
+        if not result and getattr(feed, "expired", False):
+            message = f"No departures: this timetable ended on {feed.coverage[1]}; refresh the feed"
+        return {"success": True, "message": message, "departures": result}
     except Exception as e:
         logger.exception("get_departures failed for %s/%s", feed_id, stop_id)
         return {
@@ -233,9 +237,6 @@ async def get_stop_info(
         }
 
     try:
-        if not feed.loaded:
-            feed.load()
-
         stop = next((s for s in feed.stops if s["stop_id"] == stop_id), None)
         if not stop:
             return {
@@ -295,9 +296,6 @@ async def find_stops(
         }
 
     try:
-        if not feed.loaded:
-            feed.load()
-
         q = query.lower()
         matches = []
 
@@ -347,8 +345,7 @@ async def get_stop_routes(
     ## Examples
     get_stop_routes(feed_id="default", stop_id="at:49:1040:0:1")
 
-    Notes - first call builds the stop->routes index (~10-20s on Vienna, then cached).
-    Run in a thread so the event loop stays responsive during the build.
+    Notes - lines with several route ids for the same name are listed once.
     """
     global feed_manager
 
@@ -370,8 +367,6 @@ async def get_stop_routes(
         }
 
     try:
-        import asyncio
-
         routes = await asyncio.to_thread(feed.get_routes_for_stop, stop_id)
         return {"success": True, "message": f"{len(routes)} route(s) serve {stop_id}", "routes": routes}
     except Exception as e:
@@ -422,9 +417,6 @@ async def list_routes(
         }
 
     try:
-        if not feed.loaded:
-            feed.load()
-
         routes = [
             {
                 "route_id": r.get("route_id"),
@@ -496,7 +488,7 @@ async def status() -> dict:
 
     if feed_manager is None:
         return {"success": False, "message": "Feed manager not initialized", "feed_count": 0, "feeds": []}
-    feeds = feed_manager.list_feeds()
+    feeds = await asyncio.to_thread(feed_manager.list_feeds)
     return {
         "success": True,
         "message": f"gtfs-mcp running with {len(feeds)} feed(s)",
@@ -528,7 +520,7 @@ async def list_presets() -> dict:
 async def remove_feed(
     feed_id: Annotated[str, Field(description="ID of the feed to delete from the depot")],
 ) -> dict:
-    """Delete a feed from the depot (memory + SQLite + data dir).
+    """Delete a feed from the depot (its database and its GTFS files).
 
     ## Return Format
     {"success": bool, "message": str, "error": str | None}
@@ -599,9 +591,7 @@ async def export_feed(
             "message": f"Unknown export target: {target}",
             "error": f"Unknown export target: {target}",
         }
-    import asyncio as _asyncio
-
-    result = await _asyncio.to_thread(feed_manager.export_to_publictransport, feed_id)
+    result = await asyncio.to_thread(feed_manager.export_to_publictransport, feed_id)
     return result
 
 
@@ -626,7 +616,7 @@ async def list_shapes(
     feed = feed_manager.get_feed(feed_id)
     if feed is None:
         return {"success": False, "message": f"Feed not found: {feed_id}", "error": f"Feed not found: {feed_id}"}
-    shapes = feed.list_shapes()
+    shapes = await asyncio.to_thread(feed.list_shapes)
     return {"success": True, "message": f"{len(shapes)} shape(s) in feed {feed_id}", "shapes": shapes}
 
 
@@ -684,15 +674,18 @@ async def shutdown() -> dict:
 async def initialize_gtfs_service(data_dir: Path) -> None:
     """Initialize the GTFS service with data directory.
 
-    Creates the feed manager and returns; restoring stored feeds runs as a
-    background task. Restoring the Vienna feed takes ~3 minutes, and awaiting
-    it here kept the MCP lifespan from yielding, so stdio clients never got an
-    initialize reply (Claude Desktop gives up after ~60s).
+    Creates the feed manager, finds the stored cities (instant) and returns.
+    Whatever needs the network or takes long runs as a background task, so
+    stdio clients get their initialize reply at once.
     """
     global feed_manager, _restore_task
 
     try:
-        feed_manager = GTFSFeedManager(data_dir)
+        from ..config import get_settings
+
+        url = get_settings().default_feed_url
+        feed_manager = GTFSFeedManager(data_dir, default_url=str(url) if url else None)
+        feed_manager.discover()
         logger.info("GTFS service initialized successfully")
     except Exception as e:
         logger.error(f"Failed to initialize GTFS service: {e!s}")
@@ -701,26 +694,18 @@ async def initialize_gtfs_service(data_dir: Path) -> None:
 
 
 async def _restore_feeds(manager: GTFSFeedManager) -> None:
-    """Restore stored feeds from SQLite, then the default feed if still missing."""
+    """Move feeds out of the old store, fetch the default city and ended timetables."""
     try:
-        # Restore persisted feeds from SQLite (no re-download).
-        await manager.load_all_from_db()
-
-        # Optionally load the configured default feed
-        # (GTFS_MCP_DEFAULT_FEED_URL - defaults to the Wiener Linien feed).
-        # Failures here are logged, not fatal - the user can add feeds later.
-        from ..config import get_settings
-
-        default_url = get_settings().default_feed_url
-        # Skip when already restored from SQLite by load_all_from_db above:
-        # without this every boot re-materializes the 8M-row Vienna feed a
-        # second time for no benefit (refresh is a depot-UI action).
-        if default_url and "default" not in manager.feeds:
+        await manager.migrate_old_store()
+        # GTFS_MCP_DEFAULT_FEED_URL (default: Wiener Linien). Failures are
+        # logged, not fatal - the user can add feeds later.
+        if manager.default_url and manager.get_feed("default") is None:
             try:
-                await manager.add_feed("default", str(default_url))
+                await manager.add_feed(manager.default_id, manager.default_url)
             except Exception as e:
                 logger.warning("Default feed load failed (continuing): %s", e)
-        logger.info("Feed restore complete: %s", list(manager.feeds))
+        await manager.refresh_expired()
+        logger.info("Depot ready: %s", list(manager.feeds))
     except asyncio.CancelledError:
         raise
     except Exception as e:
@@ -728,9 +713,9 @@ async def _restore_feeds(manager: GTFSFeedManager) -> None:
 
 
 def _feed_missing_msg(feed_id: str) -> str:
-    """'Feed not found', noting when stored feeds are still being restored."""
+    """'Feed not found', noting when a feed is still being fetched."""
     if _restore_task is not None and not _restore_task.done():
-        return f"Feed not found: {feed_id} (stored feeds are still loading from SQLite - retry in a minute)"
+        return f"Feed not found: {feed_id} (feeds are still being fetched - retry in a minute)"
     return f"Feed not found: {feed_id}"
 
 

@@ -12,12 +12,12 @@ def _manager_with_feed(tmp_path, monkeypatch):
     root = tmp_path / "publictransport-mcp"
     (root / "scripts" / "gtfs_data").mkdir(parents=True)
     monkeypatch.setenv("GTFS_MCP_PUBLICtransport_ROOT", str(root))
-    mgr = GTFSFeedManager(tmp_path / "depot", persist=False)
+    mgr = GTFSFeedManager(tmp_path / "depot")
     feed_dir = tmp_path / "depot" / "wien"
     feed_dir.mkdir(parents=True)
     (feed_dir / "stops.txt").write_text("stop_id,stop_name,stop_lat,stop_lon\n1,Stephansplatz,48.2082,16.3738\n")
     (feed_dir / "trips.txt").write_text("route_id,service_id,trip_id\n1,1,1\n")
-    mgr.feeds["wien"] = SimpleNamespace(stops=[1], routes=[1], trips=[1], stop_times=[1, 2])
+    mgr.feeds["wien"] = SimpleNamespace(counts={"stops": 1, "routes": 1, "trips": 1, "stop_times": 2})
     return mgr, root
 
 
@@ -66,11 +66,11 @@ def test_export_unresolved_root_refuses_with_guidance(tmp_path, monkeypatch):
     monkeypatch.delenv("GTFS_MCP_MYWIENERLINIEN_ROOT", raising=False)
     monkeypatch.setattr(config_module.settings, "publictransport_root", None)
     assert resolve_publictransport_cities_root() is None
-    mgr = GTFSFeedManager(tmp_path / "depot", persist=False)
+    mgr = GTFSFeedManager(tmp_path / "depot")
     feed_dir = tmp_path / "depot" / "wien"
     feed_dir.mkdir(parents=True)
     (feed_dir / "stops.txt").write_text("stop_id,stop_name,stop_lat,stop_lon\n")
-    mgr.feeds["wien"] = SimpleNamespace(stops=[], routes=[], trips=[], stop_times=[])
+    mgr.feeds["wien"] = SimpleNamespace(counts={})
     result = mgr.export_to_publictransport("wien")
     assert result["success"] is False
     assert "GTFS_MCP_PUBLICtransport_ROOT" in result["message"]

@@ -72,7 +72,7 @@ const SECTIONS: Array<{
     title: "Depot & parsing lifecycle",
     lines: [
       "Feeds page = the depot: SQLite (data/gtfs_mcp.db) + data/<feed_id>/*.txt + in-memory index.",
-      "Stages: queued -> downloading -> extracting -> parsing -> persisting -> done (or failed). Poll GET /v1/jobs.",
+      "Stages: queued -> downloading -> building -> done (or failed). Poll GET /v1/jobs.",
       "Per-feed: counts (stops/routes/trips), progress bar, refresh (force re-download), delete (memory+SQLite+dir).",
       "MCP: depot_stats, remove_feed. REST: GET /v1/depot/stats, DELETE /v1/feeds/{id}, POST /v1/feeds/{id}/refresh.",
     ],
@@ -277,8 +277,8 @@ export function Help() {
             </li>
             <li>
               Optionally export the Vienna feed to{" "}
-              <strong>publictransport-mcp</strong> (download icon per depot row) for
-              the live city map.
+              <strong>publictransport-mcp</strong> (download icon per depot row)
+              for the live city map.
             </li>
             <li>
               Ask natural-language questions on the <strong>Chat</strong> page

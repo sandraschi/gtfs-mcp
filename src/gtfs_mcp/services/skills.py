@@ -30,7 +30,7 @@ serving GTFS (General Transit Feed Specification) schedule and real-time transit
 ## Default city and feed
 
 - Home city is Vienna, Austria. Unless the user names another city, assume Vienna.
-- The default loaded feed is Wiener Linien with feed_id "default" - use it without asking.
+- The default loaded feed is Wiener Linien with feed_id "vienna" ("default" works too) - use it without asking.
 - Never answer transit questions for another city (Berlin, Munich, ...) unless its
   feed is registered (check `list_feeds`) - say which city you searched instead
   of guessing. A stop name alone never implies a city.

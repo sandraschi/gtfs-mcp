@@ -11,6 +11,7 @@ import pytest
 from gtfs_mcp.core.feed_manager import GTFSFeedManager
 from gtfs_mcp.core.gtfs_parser import GTFSFeed
 from gtfs_mcp.core.snapshot import SNAPSHOT_SCHEMA_VERSION, write_snapshot
+from gtfs_mcp.core.snapshot_feed import SnapshotFeed
 
 MINIMAL = {
     "agency.txt": "agency_id,agency_name,agency_url,agency_timezone\n1,Test,http://example.com,Europe/Vienna\n",
@@ -63,12 +64,10 @@ def test_shapes_unknown_id_and_listing(feed):
 
 
 def test_shapes_survive_persistence_roundtrip(feed, tmp_path):
-    """shapes flow through the depot blob store (SQLite restore path)."""
-    mgr = GTFSFeedManager(tmp_path / "depot", persist=False)
-    rows = mgr._table_rows(feed)
-    assert len(rows["shapes"]) == 6
-    feed2 = GTFSFeed.from_rows(rows)
-    assert [p["shape_pt_sequence"] for p in feed2.get_shape_points("shapeA")[:3]] == [1, 2, 3]
+    """shapes read back from the snapshot, in order, unusable sequences last."""
+    write_snapshot(feed, "wien", "u", tmp_path / "wien.db")
+    feed2 = SnapshotFeed(tmp_path / "wien.db")
+    assert [p["shape_pt_sequence"] for p in feed2.get_shape_points("shapeA")] == [1, 2, 3, None, None]
     assert len(feed2.list_shapes()) == 2
 
 
@@ -112,15 +111,11 @@ def test_write_snapshot_failure_keeps_previous(feed, tmp_path):
 
 
 def test_manager_snapshot_lifecycle(feed, tmp_path):
-    """Hook writes, skips when present, remove_feed cleans up."""
-    mgr = GTFSFeedManager(tmp_path / "depot", persist=False)
+    """A stored snapshot is found, remove_feed cleans up."""
+    mgr = GTFSFeedManager(tmp_path / "depot")
     dest = mgr.snapshot_path("wien")
-    asyncio.run(mgr._write_snapshot("wien", "http://example.com", feed))
-    assert dest.exists()
-    mtime = dest.stat().st_mtime
-    asyncio.run(mgr._write_snapshot("wien", "http://example.com", feed, only_if_missing=True))
-    assert dest.stat().st_mtime == mtime
-    mgr.feeds["wien"] = feed
+    write_snapshot(feed, "wien", "http://example.com", dest)
+    assert mgr.discover() == 1 and mgr.feeds["wien"].counts["shapes"] == 6
     assert asyncio.run(mgr.remove_feed("wien")) is True
     assert not dest.exists()
 

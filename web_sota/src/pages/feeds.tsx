@@ -17,6 +17,9 @@ interface Feed {
   update_interval?: number;
   status?: string;
   last_updated?: string | null;
+  valid_from?: string | null;
+  valid_until?: string | null;
+  expired?: boolean;
   stops?: number;
   routes?: number;
   trips?: number;
@@ -382,6 +385,16 @@ export function Feeds() {
                           {(f.stops ?? 0).toLocaleString()} stops -{" "}
                           {(f.routes ?? 0).toLocaleString()} routes -{" "}
                           {(f.trips ?? 0).toLocaleString()} trips
+                        </p>
+                      )}
+                      {f.valid_until && (
+                        <p
+                          data-testid={`feed-validity-${f.id}`}
+                          className={`mt-0.5 text-xs ${f.expired ? "font-medium text-amber-400" : "text-slate-400"}`}
+                        >
+                          {f.expired
+                            ? `Timetable ended on ${f.valid_until} - refresh it`
+                            : `Timetable valid until ${f.valid_until}`}
                         </p>
                       )}
                       <StageBar progress={progress} stage={stage} />

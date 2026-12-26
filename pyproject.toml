@@ -30,6 +30,7 @@ dependencies = [
     "aiofiles>=23.1.0",
     "python-dotenv>=1.0.0",
     "sqlalchemy>=2.0.0",
+    "tzdata; sys_platform == 'win32'",
     "requests>=2.31.0",
     "beautifulsoup4>=4.12.0",
     "prefab-ui>=0.14.0",

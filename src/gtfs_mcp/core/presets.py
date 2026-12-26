@@ -37,7 +37,7 @@ PRESETS: list[dict] = [
         "license_url": "https://www.linzag.at/",
         "verified": False,
         "needs_key": False,
-        "notes": "Community URL - verify before use. Check MobilityData catalog if stale.",
+        "notes": "The link answered 404 on 2026-12-24. Community URL - verify before use. Check MobilityData catalog if stale.",
     },
     {
         "id": "graz",
@@ -51,7 +51,7 @@ PRESETS: list[dict] = [
         "license_url": "https://www.holding-graz.at/",
         "verified": False,
         "needs_key": False,
-        "notes": "Community URL - verify before use.",
+        "notes": "The link answered 403 on 2026-12-24. Community URL - verify before use.",
     },
     {
         "id": "salzburg",
@@ -59,13 +59,13 @@ PRESETS: list[dict] = [
         "country": "Austria",
         "region": "Austria",
         "agency": "Salzburger Verkehrsverbund",
-        "url": "https://www.salzburg-verkehr.at/gtfs/gtfs.zip",
+        "url": "https://data.mobilitaetsverbuende.at/de/data-sets",
         "timezone": "Europe/Vienna",
         "language": "de",
         "license_url": "https://www.salzburg-verkehr.at/",
         "verified": False,
-        "needs_key": False,
-        "notes": "No direct city GTFS zip found (checked 2026-09-23, this link 404s). For rail via Salzburg Hbf use the oebb-austria preset (manual ToS download). City buses/O-Bus are Salzburg AG - check their site or data.gv.at if this goes stale.",
+        "needs_key": True,
+        "notes": "Checked 2026-12-24: city and regional buses (no OeBB or WESTbahn trains), new file almost daily, but the download needs a free account at data.mobilitaetsverbuende.at. Download 'Fahrplandaten Salzburger Verkehrsverbund (GTFS)' there, then add_feed with the path of the zip.",
     },
     {
         "id": "oebb-austria",
@@ -78,7 +78,7 @@ PRESETS: list[dict] = [
         "language": "de",
         "license_url": "https://data.oebb.at/de/nutzungsbedingungen",
         "verified": False,
-        "needs_key": False,
+        "needs_key": True,
         "notes": "Dataset page verified 2026-09-23: GTFS Soll-Fahrplan 2025/2026, CC-BY-4.0, covers OEBB + CAT + Montafonerbahn. No direct zip - accept ToS on the page, download manually, then add the file. Covers Salzburg/Innsbruck/Graz rail, not city buses.",
     },
     # --- Germany ---
